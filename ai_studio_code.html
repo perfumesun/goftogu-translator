@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Goftogu — Dual-Ear Business Translator PWA</title>
+  <meta name="description" content="Standalone Persian-English Dual-Ear Stereo Business Translator PWA powered by Gemini API." />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Goftogu" />
+  <link id="apple-icon-link" rel="apple-touch-icon" href="" />
+  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0F19'/%3E%3Crect x='14' y='24' width='6' height='16' rx='3' fill='%2310B981'/%3E%3Crect x='24' y='16' width='6' height='32' rx='3' fill='%2334D399'/%3E%3Crect x='34' y='16' width='6' height='32' rx='3' fill='%2360A5FA'/%3E%3Crect x='44' y='24' width='6' height='16' rx='3' fill='%233B82F6'/%3E%3C/svg%3E" />
+  <link id="pwa-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Goftogu%20Dual-Ear%20Translator%22%2C%22short_name%22%3A%22Goftogu%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22portrait-primary%22%2C%22theme_color%22%3A%22%230B0F19%22%2C%22background_color%22%3A%22%230B0F19%22%7D" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;700&family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #070B14;
+      --surface: #0F172A;
+      --surface-2: #162033;
+      --border: #1E293B;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --fa: #10B981;
+      --en: #3B82F6;
+      --amber: #F59E0B;
+      --danger: #EF4444;
+      --font-fa: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      --font-en: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font-fa);
+      overscroll-behavior-y: contain;
+      touch-action: manipulation;
+    }
+
+    .app-shell {
+      display: flex; flex-direction: column;
+      height: 100dvh; width: 100%; overflow: hidden;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0; z-index: 20;
+    }
+    .brand {
+      font-weight: 700; font-size: 15px; white-space: nowrap;
+      display: flex; align-items: center; gap: 8px; color: var(--text);
+    }
+    .topbar-actions {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    }
+
+    button {
+      font-family: inherit; cursor: pointer; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      border-radius: 12px; min-height: 40px; padding: 6px 12px;
+      font-size: 12px; font-weight: 600; display: inline-flex;
+      align-items: center; justify-content: center; gap: 6px;
+      white-space: nowrap; transition: opacity .15s, background .15s, border-color .15s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--fa); border-color: var(--fa); color: #04130D; font-weight: 700; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 700; }
+    .btn-en { background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.4); color: #93C5FD; }
+    .btn-fa { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); color: #6EE7B7; }
+    .btn-warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.4); color: #FCD34D; }
+
+    .segmented {
+      display: inline-flex; padding: 3px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border); gap: 2px;
+    }
+    .segmented button {
+      min-height: 32px; border: none; background: transparent;
+      color: var(--muted); padding: 4px 10px; border-radius: 9px;
+    }
+    .segmented button.active {
+      background: var(--surface-2); color: var(--text);
+    }
+
+    /* Notice Strip */
+    .notice-bar {
+      padding: 7px 14px; font-size: 12px; display: flex;
+      align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(59,130,246,0.12); border-bottom: 1px solid rgba(59,130,246,0.28);
+      color: #BFDBFE; flex-shrink: 0;
+    }
+    .notice-bar.error {
+      background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #FCA5A5;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1; min-height: 0; width: 100%; max-width: 1380px; margin: 0 auto;
+      padding: 10px 12px 92px; display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto;
+    }
+    .workspace.workstation {
+      display: grid; grid-template-columns: 1fr; gap: 12px;
+    }
+    @media (min-width: 960px) {
+      .workspace.workstation {
+        grid-template-columns: 1.35fr 0.95fr; overflow: hidden;
+      }
+    }
+
+    .col-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .split-panes {
+      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px;
+    }
+    .workspace.workstation .split-panes {
+      display: grid; grid-template-columns: 1fr 1fr; flex: unset; min-height: 220px;
+    }
+
+    .pane {
+      flex: 1; min-height: 130px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 14px 16px; display: flex; flex-direction: column;
+      justify-content: space-between; overflow-y: auto;
+      transition: border-color .2s;
+    }
+    .pane.active-fa { border-color: rgba(16,185,129,0.65); }
+    .pane.active-en { border-color: rgba(59,130,246,0.65); }
+    .pane.rotated { transform: rotate(180deg); }
+
+    .pane-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--muted); gap: 8px;
+    }
+    .pane-text {
+      margin: auto 0; padding: 10px 0; font-size: clamp(18px, 2.5vw, 25px);
+      font-weight: 600; line-height: 1.55; word-break: break-word;
+    }
+    .pane-en { font-family: var(--font-en); direction: ltr; text-align: left; }
+    .pane-fa { font-family: var(--font-fa); direction: rtl; text-align: right; }
+    .pane-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid var(--border); padding-top: 8px;
+      font-size: 11px; color: var(--muted); gap: 8px;
+    }
+
+    .hl {
+      background: rgba(245,158,11,0.18); color: #FCD34D;
+      border: 1px solid rgba(245,158,11,0.35); border-radius: 6px;
+      padding: 0 5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+
+    /* Hub Controls */
+    .hub {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 8px 12px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    }
+
+    /* Spatial Visualizer & Status Card */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .viz-wrap {
+      position: relative; height: 86px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border); overflow: hidden;
+    }
+    .viz-wrap canvas { width: 100%; height: 100%; display: block; }
+    .viz-labels {
+      position: absolute; top: 6px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; font-size: 10px;
+      font-family: var(--font-mono); pointer-events: none;
+    }
+
+    .status-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    }
+    @media (min-width: 640px) {
+      .status-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px;
+    }
+    .stat-k { font-size: 10px; color: var(--muted); }
+    .stat-v {
+      font-size: 12px; font-weight: 600; font-family: var(--font-mono);
+      margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Log Panel */
+    .log-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; display: flex; flex-direction: column;
+      min-height: 240px; overflow: hidden;
+    }
+    .log-head {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .log-list {
+      flex: 1; overflow-y: auto; padding: 8px 14px;
+    }
+    .log-item {
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .log-meta {
+      font-size: 11px; color: var(--muted); font-family: var(--font-mono);
+      display: flex; justify-content: space-between;
+    }
+
+    /* Floating Bottom Audio Control Bar */
+    .bottom-dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      padding: 0 10px calc(10px + env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+    .dock-inner {
+      max-width: 1140px; margin: 0 auto; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 8px 10px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    }
+    .dock-group { display: flex; align-items: center; gap: 6px; }
+    .meter-bars {
+      display: inline-flex; align-items: flex-end; gap: 2px; height: 16px;
+    }
+    .meter-bars span {
+      width: 3px; border-radius: 3px; background: var(--fa); transition: height .08s;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 480px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-family: var(--font-mono); font-size: 13px;
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span>گفتگو · Goftogu</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="segmented" role="group" aria-label="View Mode">
+          <button type="button" id="btn-mode-handheld" class="active">دستی (Mobile)</button>
+          <button type="button" id="btn-mode-workstation">میزکار (Desktop)</button>
+        </div>
+
+        <button type="button" id="btn-engine-mode" title="تغییر موتور پردازش صوت">موتور: Gemini Live</button>
+        <button type="button" id="btn-open-key" class="btn-warn">کلید API</button>
+        <button type="button" id="btn-install-pwa" class="btn-fa hidden">نصب برنامه (PWA)</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Notice / Error Banner -->
+    <div id="notice-bar" class="notice-bar hidden">
+      <span id="notice-text"></span>
+      <button type="button" id="btn-notice-action" class="btn-primary">تنظیم کلید</button>
+    </div>
+
+    <!-- Main Responsive Workspace -->
+    <main id="workspace" class="workspace">
+      <div class="col-main">
+        <!-- Dual-Ear Live Transcription Panes -->
+        <div class="split-panes">
+          <!-- English Output (Pan +1.0 Right Ear) -->
+          <section id="pane-en" class="pane rotated" dir="ltr">
+            <div class="pane-head mono">
+              <span style="color:#60A5FA;font-weight:700;">ENGLISH · Right Ear (+1.0)</span>
+              <span id="status-en">Standby</span>
+            </div>
+            <div id="text-en" class="pane-text pane-en">
+              Tap "Start" below to begin real-time Persian ↔ English stereo translation.
+            </div>
+            <div class="pane-foot mono">
+              <button type="button" id="btn-test-en-inline" class="btn-en">Test Right (+1.0)</button>
+              <button type="button" id="btn-replay-inline">Replay Last</button>
+            </div>
+          </section>
+
+          <!-- Hub Toolbar -->
+          <div class="hub">
+            <div class="dock-group">
+              <button type="button" id="btn-flip-en">چرخش ۱۸۰°</button>
+              <button type="button" id="btn-toggle-stereo" class="btn-fa">استریو: فعال (L/R)</button>
+            </div>
+            <button type="button" id="btn-dir-cycle">جهت: خودکار (FA ↔ EN)</button>
+          </div>
+
+          <!-- Persian Output (Pan -1.0 Left Ear) -->
+          <section id="pane-fa" class="pane" dir="rtl">
+            <div class="pane-head">
+              <span style="color:#34D399;font-weight:700;">فارسی · گوش چپ (Pan -1.0)</span>
+              <span id="status-fa" class="mono">آماده</span>
+            </div>
+            <div id="text-fa" class="pane-text pane-fa">
+              برای شروع ترجمه هم‌زمان دوطرفه و تفکیک صدا در گوشی چپ (فارسی) و راست (انگلیسی)، دکمه «شروع» را بزنید.
+            </div>
+            <div class="pane-foot">
+              <button type="button" id="btn-test-fa-inline" class="btn-fa">تست گوش چپ (-1.0)</button>
+              <button type="button" id="btn-export-log">خروجی متنی (.txt)</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Workstation Spatial Visualizer & Audio Diagnostics (shown in Workstation Mode) -->
+        <section id="workstation-extras" class="card hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;">
+            <span>تحلیل‌گر استریو دو گوش (StereoPannerNode Stage)</span>
+            <span id="diag-pan" class="mono" style="color:var(--muted);">Pan: 0.0</span>
+          </div>
+          <div class="viz-wrap">
+            <canvas id="viz-canvas"></canvas>
+            <div class="viz-labels">
+              <span style="color:#34D399;">LEFT · FA (-1.0)</span>
+              <span style="color:#60A5FA;">RIGHT · EN (+1.0)</span>
+            </div>
+          </div>
+          <div class="status-grid">
+            <div class="stat-box">
+              <div class="stat-k">کلید API (localStorage)</div>
+              <div id="diag-key" class="stat-v">تنظیم نشده</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">AudioContext</div>
+              <div id="diag-ctx" class="stat-v">uninitialized</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">StereoPannerNode</div>
+              <div id="diag-pan-support" class="stat-v">Ready (L/R)</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">موتور فعال</div>
+              <div id="diag-engine" class="stat-v">gemini-4-live-translate</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Translation History Log Panel -->
+      <aside id="log-panel" class="log-panel hidden">
+        <div class="log-head">
+          <strong style="font-size:13px;">تاریخچه ترجمه و ارقام کلیدی (<span id="log-count">0</span>)</strong>
+          <button type="button" id="btn-clear-log" style="min-height:32px;font-size:11px;">پاکسازی</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </aside>
+    </main>
+
+    <!-- Dedicated Floating Audio Control Bar -->
+    <footer class="bottom-dock">
+      <div class="dock-inner">
+        <div class="dock-group">
+          <button type="button" id="btn-start-stop" class="btn-primary">شروع ترجمه</button>
+          <button type="button" id="btn-mic-mute" disabled>بی‌صدا</button>
+          <div class="meter-bars" aria-hidden="true">
+            <span id="bar-1" style="height:25%"></span>
+            <span id="bar-2" style="height:25%"></span>
+            <span id="bar-3" style="height:25%"></span>
+            <span id="bar-4" style="height:25%"></span>
+          </div>
+          <span id="channel-status" class="mono" style="font-size:11px;color:var(--muted);">آماده</span>
+        </div>
+
+        <div class="dock-group">
+          <button type="button" id="btn-test-left" class="btn-fa">◀ تست L (-1)</button>
+          <button type="button" id="btn-test-right" class="btn-en">تست R (+1) ▶</button>
+          <button type="button" id="btn-speak-slower" class="btn-warn">آهسته‌تر</button>
+          <button type="button" id="btn-toggle-log">تاریخچه</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Gemini API Key Setup Modal -->
+  <div id="api-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">تنظیم کلید Gemini API</strong>
+        <button type="button" id="btn-close-modal" style="min-height:34px;">بستن</button>
+      </div>
+      <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.7;">
+        کلید API فقط در <span class="mono">localStorage</span> مرورگر همین دستگاه ذخیره می‌شود تا برنامه به‌صورت کاملاً مستقل روی GitHub Pages و موبایل اجرا شود.
+      </p>
+      <input type="password" id="api-key-input" dir="ltr" placeholder="AIza... or AQ..." autocomplete="off" />
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <button type="button" id="btn-toggle-key-vis">نمایش کلید</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btn-clear-key" style="color:#FCA5A5;">حذف</button>
+          <button type="button" id="btn-save-key" class="btn-primary">ذخیره و فعال‌سازی</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Safari Install Guide Modal -->
+  <div id="ios-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">نصب وب‌اپ در آیفون / اندروید</strong>
+        <button type="button" id="btn-close-ios" style="min-height:34px;">بستن</button>
+      </div>
+      <p style="margin:0;font-size:13px;line-height:1.8;color:var(--muted);">
+        ۱. در آیفون (Safari) دکمه <strong>Share</strong> را بزنید و گزینه <strong>Add to Home Screen</strong> را انتخاب کنید.<br />
+        ۲. در اندروید (Chrome) منوی سه‌نقطه بالا را باز کرده و <strong>Install App</strong> را بزنید.
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { GoogleGenAI, Modality } from 'https://esm.sh/@google/genai@latest';
+
+    // Keep empty in public GitHub repos; user enters & persists key via localStorage modal
+    const DEFAULT_API_KEY = '';
+    const STORAGE_KEY_API = 'goftogu_gemini_api_key';
+    const STORAGE_KEY_LOG = 'goftogu_standalone_log_v1';
+
+    // =========================================================================
+    // 1. INLINE PWA MANIFEST & CANVAS PNG ICONS (Standalone iOS/Android/Desktop)
+    // =========================================================================
+    function createPngIcon(size, maskable = false) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const g = c.getContext('2d');
+      g.fillStyle = '#0B0F19';
+      if (maskable) {
+        g.fillRect(0, 0, size, size);
+      } else {
+        g.beginPath();
+        g.roundRect(0, 0, size, size, size * 0.22);
+        g.fill();
+      }
+      const s = maskable ? 0.72 : 0.85;
+      const bars = [
+        { h: 0.28, color: '#10B981' },
+        { h: 0.52, color: '#34D399' },
+        { h: 0.66, color: '#F8FAFC' },
+        { h: 0.52, color: '#60A5FA' },
+        { h: 0.28, color: '#3B82F6' },
+      ];
+      const bw = size * 0.08 * s, gap = size * 0.055 * s;
+      const startX = (size - (bars.length * bw + (bars.length - 1) * gap)) / 2;
+      bars.forEach((b, i) => {
+        const bh = size * b.h * s;
+        g.fillStyle = b.color;
+        g.beginPath();
+        g.roundRect(startX + i * (bw + gap), (size - bh) / 2, bw, bh, bw / 2);
+        g.fill();
+      });
+      return c.toDataURL('image/png');
+    }
+
+    (function initStandalonePWA() {
+      try {
+        const icon192 = createPngIcon(192, false);
+        const icon512 = createPngIcon(512, false);
+        const iconMask = createPngIcon(512, true);
+        const apple180 = createPngIcon(180, false);
+        document.getElementById('apple-icon-link').href = apple180;
+
+        const manifest = {
+          id: location.pathname || '/',
+          name: 'Goftogu — Dual-Ear Audio Translator',
+          short_name: 'Goftogu',
+          description: 'Real-time Persian & English Dual-Ear Stereo Translator PWA.',
+          start_url: location.href.split('#')[0],
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          theme_color: '#0B0F19',
+          background_color: '#0B0F19',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: iconMask, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+      } catch (e) {
+        console.warn('Manifest init warning:', e);
+      }
+    })();
+
+    // =========================================================================
+    // 2. DUAL-EAR STEREO WEB AUDIO ENGINE (Fa: -1.0 Left, En: +1.0 Right)
+    // =========================================================================
+    class DualEarAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.leftPanner = null;
+        this.rightPanner = null;
+        this.centerPanner = null;
+        this.leftAnalyser = null;
+        this.rightAnalyser = null;
+        this.leftBuf = new Uint8Array(128);
+        this.rightBuf = new Uint8Array(128);
+        this.nextStartTime = 0;
+        this.activeSources = new Set();
+      }
+
+      async activate() {
+        if (!this.ctx || this.ctx.state === 'closed') {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          try {
+            this.ctx = new AC({ sampleRate: 24000 });
+          } catch {
+            this.ctx = new AC();
+          }
+          this.leftAnalyser = this.ctx.createAnalyser();
+          this.leftAnalyser.fftSize = 256;
+          this.rightAnalyser = this.ctx.createAnalyser();
+          this.rightAnalyser.fftSize = 256;
+
+          this.leftPanner = this.ctx.createStereoPanner();
+          this.leftPanner.pan.value = -1.0; // STRICTLY LEFT EARBUD (Persian)
+          this.leftPanner.connect(this.leftAnalyser);
+          this.leftAnalyser.connect(this.ctx.destination);
+
+          this.rightPanner = this.ctx.createStereoPanner();
+          this.rightPanner.pan.value = 1.0; // STRICTLY RIGHT EARBUD (English)
+          this.rightPanner.connect(this.rightAnalyser);
+          this.rightAnalyser.connect(this.ctx.destination);
+
+          this.centerPanner = this.ctx.createStereoPanner();
+          this.centerPanner.pan.value = 0.0;
+          this.centerPanner.connect(this.ctx.destination);
+
+          this.leftBuf = new Uint8Array(this.leftAnalyser.frequencyBinCount);
+          this.rightBuf = new Uint8Array(this.rightAnalyser.frequencyBinCount);
+          this.nextStartTime = 0;
+        }
+        if (this.ctx.state === 'suspended') {
+          await this.ctx.resume();
+        }
+        return this.ctx;
+      }
+
+      getTargetPanner(targetLang, stereoEnabled) {
+        if (!stereoEnabled) return this.centerPanner;
+        return targetLang === 'fa' ? this.leftPanner : this.rightPanner;
+      }
+
+      static base64Pcm16ToFloat32(base64) {
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const pcm16 = new Int16Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 2));
+        const f32 = new Float32Array(pcm16.length);
+        for (let i = 0; i < pcm16.length; i++) f32[i] = pcm16[i] / 32768.0;
+        return f32;
+      }
+
+      async playPcm24kChunk(base64Pcm, targetLang, stereoEnabled, onStart, onEnd) {
+        const ctx = await this.activate();
+        const float32 = DualEarAudioEngine.base64Pcm16ToFloat32(base64Pcm);
+        if (!float32.length) return;
+
+        const audioBuffer = ctx.createBuffer(1, float32.length, 24000);
+        audioBuffer.getChannelData(0).set(float32);
+
+        const panner = this.getTargetPanner(targetLang, stereoEnabled);
+        const now = ctx.currentTime;
+        if (this.nextStartTime < now) this.nextStartTime = now + 0.025;
+
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(panner);
+        src.start(this.nextStartTime);
+        this.nextStartTime += audioBuffer.duration;
+        this.activeSources.add(src);
+
+        if (onStart) onStart(stereoEnabled ? (targetLang === 'fa' ? -1.0 : 1.0) : 0.0);
+        src.onended = () => {
+          this.activeSources.delete(src);
+          if (this.activeSources.size === 0 && onEnd) onEnd();
+        };
+      }
+
+      async playChannelTestTone(targetLang) {
+        const ctx = await this.activate();
+        const panner = this.getTargetPanner(targetLang, true);
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(targetLang === 'fa' ? 440 : 587.33, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(panner);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      stopAll() {
+        this.activeSources.forEach((s) => { try { s.stop(); } catch {} });
+        this.activeSources.clear();
+        this.nextStartTime = this.ctx ? this.ctx.currentTime : 0;
+      }
+
+      getWaveforms() {
+        if (this.leftAnalyser && this.rightAnalyser) {
+          this.leftAnalyser.getByteTimeDomainData(this.leftBuf);
+          this.rightAnalyser.getByteTimeDomainData(this.rightBuf);
+        }
+        return { left: this.leftBuf, right: this.rightBuf };
+      }
+    }
+
+    // =========================================================================
+    // 3. APP STATE & GEMINI LIVE / WEB SPEECH + TTS PIPELINE
+    // =========================================================================
+    const engine = new DualEarAudioEngine();
+    let apiKey = (localStorage.getItem(STORAGE_KEY_API) || DEFAULT_API_KEY).trim();
+    let viewMode = window.innerWidth >= 960 ? 'workstation' : 'handheld';
+    let processingMode = 'live'; // 'live' (Gemini Live Translate) | 'webspeech' (Web Speech + Gemini TTS)
+    let directionMode = 'auto';  // 'auto' | 'fa-to-en' | 'en-to-fa'
+    let stereoEnabled = true;
+    let isTopRotated = true;
+    let isSessionRunning = false;
+    let isMicMuted = false;
+    let activePan = null;
+    let currentMicLevel = 0;
+
+    let liveSessions = {};
+    let inputCtx = null;
+    let micStream = null;
+    let processor = null;
+    let recognition = null;
+    let lastAudioChunks = [];
+    let lastTargetLang = 'en';
+    let activeAutoTurnTarget = null;
+    let autoResetTimer = null;
+
+    let logs = [];
+    try { logs = JSON.parse(localStorage.getItem(STORAGE_KEY_LOG) || '[]'); } catch { logs = []; }
+
+    const $ = (id) => document.getElementById(id);
+
+    function detectScript(text) {
+      const fa = (text.match(/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF]/g) || []).length;
+      const en = (text.match(/[A-Za-z]/g) || []).length;
+      if (fa === 0 && en === 0) return null;
+      return fa >= en ? 'fa' : 'en';
+    }
+
+    function highlightNumbers(text) {
+      const escaped = text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      return escaped.replace(/([$€£¥]\s*\d[\d,.]*|\d[\d,.]*\s*(?:%|USD|EUR|دلار|تومان|ریال|درصد)|[۰-۹][\d۰-۹,.٬]*)/g, '<span class="hl">$1</span>');
+    }
+
+    function showNotice(msg, isError = false, showKeyBtn = false) {
+      const bar = $('notice-bar');
+      bar.classList.toggle('error', isError);
+      bar.classList.remove('hidden');
+      $('notice-text').textContent = msg;
+      $('btn-notice-action').classList.toggle('hidden', !showKeyBtn);
+    }
+
+    function hideNotice() {
+      $('notice-bar').classList.add('hidden');
+    }
+
+    function addLogEntry(dir, sourceText, translatedText) {
+      const entry = {
+        time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+        dir, sourceText, translatedText
+      };
+      logs.unshift(entry);
+      if (logs.length > 100) logs.pop();
+      try { localStorage.setItem(STORAGE_KEY_LOG, JSON.stringify(logs)); } catch {}
+      renderLogs();
+    }
+
+    function renderLogs() {
+      $('log-count').textContent = String(logs.length);
+      const list = $('log-list');
+      if (!logs.length) {
+        list.innerHTML = '<div style="padding:24px;text-align:center;font-size:12px;color:var(--muted);">هنوز ترجمه‌ای ثبت نشده است.</div>';
+        return;
+      }
+      list.innerHTML = logs.map((item) => `
+        <div class="log-item">
+          <div class="log-meta">
+            <span>${item.time}</span>
+            <span style="color:${item.dir === 'fa-to-en' ? '#34D399' : '#60A5FA'}">${item.dir === 'fa-to-en' ? 'FA → EN (R)' : 'EN → FA (L)'}</span>
+          </div>
+          <div style="font-size:12px;">${highlightNumbers(item.dir === 'fa-to-en' ? item.sourceText : item.translatedText)}</div>
+          <div style="font-size:12px;color:var(--muted);direction:ltr;text-align:left;">${highlightNumbers(item.dir === 'fa-to-en' ? item.translatedText : item.sourceText)}</div>
+        </div>
+      `).join('');
+    }
+
+    function syncUI() {
+      const ws = $('workspace');
+      ws.classList.toggle('workstation', viewMode === 'workstation');
+      $('btn-mode-handheld').classList.toggle('active', viewMode === 'handheld');
+      $('btn-mode-workstation').classList.toggle('active', viewMode === 'workstation');
+      $('workstation-extras').classList.toggle('hidden', viewMode !== 'workstation');
+      if (viewMode === 'workstation') {
+        $('log-panel').classList.remove('hidden');
+      }
+
+      $('pane-en').classList.toggle('rotated', viewMode === 'handheld' && isTopRotated);
+      $('pane-en').classList.toggle('active-en', activePan === 'right');
+      $('pane-fa').classList.toggle('active-fa', activePan === 'left');
+
+      $('btn-engine-mode').textContent = processingMode === 'live' ? 'موتور: Gemini Live' : 'موتور: Web Speech + TTS';
+      $('btn-toggle-stereo').textContent = stereoEnabled ? 'استریو: فعال (L/R)' : 'پخش مونو (0.0)';
+      $('btn-dir-cycle').textContent =
+        directionMode === 'auto' ? 'جهت: خودکار (FA ↔ EN)' :
+        directionMode === 'fa-to-en' ? 'جهت: فارسی ← انگلیسی' : 'جهت: انگلیسی ← فارسی';
+
+      $('btn-start-stop').textContent = isSessionRunning ? 'پایان' : 'شروع ترجمه';
+      $('btn-start-stop').className = isSessionRunning ? 'btn-danger' : 'btn-primary';
+      $('btn-mic-mute').disabled = !isSessionRunning;
+      $('btn-mic-mute').textContent = isMicMuted ? 'میکروفون بسته' : 'بی‌صدا';
+
+      $('channel-status').textContent =
+        activePan === 'left' ? '◀ L (-1.0 FA)' :
+        activePan === 'right' ? 'R (+1.0 EN) ▶' :
+        isMicMuted ? 'Muted' : isSessionRunning ? 'Listening' : 'Standby';
+
+      $('diag-key').textContent = apiKey ? `${apiKey.slice(0, 6)}••••${apiKey.slice(-4)}` : 'تنظیم نشده';
+      $('diag-ctx').textContent = engine.ctx ? `${engine.ctx.sampleRate}Hz · ${engine.ctx.state}` : 'uninitialized';
+      $('diag-pan').textContent = `Pan: ${activePan === 'left' ? '-1.0' : activePan === 'right' ? '+1.0' : '0.0'}`;
+      $('diag-engine').textContent = processingMode === 'live' ? 'gemini-4-live-translate' : 'WebSpeech + 3.8-TTS';
+
+      if (!apiKey) {
+        showNotice('برای ترجمه زنده، کلید Gemini API خود را وارد کنید.', false, true);
+      } else {
+        hideNotice();
+      }
+    }
+
+    // =========================================================================
+    // 4. GEMINI TTS + STEREO PANNER SPEECH SYNTHESIS
+    // =========================================================================
+    async function speakWithGeminiTTS(text, targetLang) {
+      if (!text.trim()) return;
+      await engine.activate();
+
+      if (apiKey) {
+        try {
+          const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+          const stream = await ai.models.generateContentStream({
+            model: 'gemini-3.8-flash-lite-tts',
+            contents: [{
+              role: 'user',
+              parts: [{
+                text: text.trim(),
+                speechMetadata: { style: targetLang === 'fa' ? 'Clear Persian business interpreter' : 'Clear English business interpreter' }
+              }]
+            }],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+            }
+          });
+          lastAudioChunks = [];
+          lastTargetLang = targetLang;
+          for await (const chunk of stream) {
+            const b64 = chunk.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+            if (b64) {
+              lastAudioChunks.push(b64);
+              await engine.playPcm24kChunk(
+                b64, targetLang, stereoEnabled,
+                (pan) => { activePan = pan < 0 ? 'left' : pan > 0 ? 'right' : 'center'; syncUI(); },
+                () => { activePan = null; syncUI(); }
+              );
+            }
+          }
+          return;
+        } catch (err) {
+          console.warn('Gemini TTS fallback:', err);
+        }
+      }
+
+      if ('speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = targetLang === 'fa' ? 'fa-IR' : 'en-US';
+        speechSynthesis.speak(u);
+      }
+    }
+
+    // =========================================================================
+    // 5. LIVE SESSION: GEMINI LIVE TRANSLATE OR WEB SPEECH + GEMINI TRANSLATE
+    // =========================================================================
+    function downsampleFloat32(buf, inRate, outRate = 16000) {
+      if (inRate <= outRate) return buf;
+      const ratio = inRate / outRate;
+      const out = new Float32Array(Math.round(buf.length / ratio));
+      for (let i = 0; i < out.length; i++) {
+        const idx = i * ratio;
+        const lo = Math.floor(idx), hi = Math.min(lo + 1, buf.length - 1);
+        out[i] = buf[lo] * (1 - (idx - lo)) + buf[hi] * (idx - lo);
+      }
+      return out;
+    }
+
+    function float32ToBase64Pcm16(f32) {
+      const i16 = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) {
+        const s = Math.max(-1, Math.min(1, f32[i]));
+        i16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      const bytes = new Uint8Array(i16.buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(bin);
+    }
+
+    async function startLiveTranslateMode() {
+      const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+      const targets = directionMode === 'auto' ? ['en', 'fa'] : [directionMode === 'fa-to-en' ? 'en' : 'fa'];
+
+      let turnIn = '', turnOut = '', turnLang = 'en';
+
+      const connectTarget = async (targetCode) => {
+        return ai.live.connect({
+          model: 'gemini-4-live-translate',
+          config: {
+            responseModalities: [Modality.AUDIO],
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            translationConfig: { targetLanguageCode: targetCode, echoTargetLanguage: false }
+          },
+          callbacks: {
+            onmessage: (msg) => {
+              const c = msg.serverContent;
+              if (!c) return;
+
+              if (directionMode === 'auto') {
+                if (c.inputTranscription?.text) {
+                  const detected = detectScript(c.inputTranscription.text);
+                  if (detected === 'fa') activeAutoTurnTarget = 'en';
+                  else if (detected === 'en') activeAutoTurnTarget = 'fa';
+                  clearTimeout(autoResetTimer);
+                  autoResetTimer = setTimeout(() => { activeAutoTurnTarget = null; }, 2800);
+                }
+                if (activeAutoTurnTarget && activeAutoTurnTarget !== targetCode) return;
+              }
+
+              if (c.inputTranscription?.text) {
+                turnIn = (turnIn + ' ' + c.inputTranscription.text).trim();
+                turnLang = targetCode;
+                $(targetCode === 'en' ? 'text-fa' : 'text-en').innerHTML = highlightNumbers(turnIn);
+              }
+              if (c.outputTranscription?.text) {
+                turnOut = (turnOut + ' ' + c.outputTranscription.text).trim();
+                $(targetCode === 'en' ? 'text-en' : 'text-fa').innerHTML = highlightNumbers(turnOut);
+              }
+              for (const part of c.modelTurn?.parts ?? []) {
+                if (part.inlineData?.data) {
+                  if (lastTargetLang !== targetCode) { lastAudioChunks = []; lastTargetLang = targetCode; }
+                  lastAudioChunks.push(part.inlineData.data);
+                  engine.playPcm24kChunk(
+                    part.inlineData.data, targetCode, stereoEnabled,
+                    (pan) => { activePan = pan < 0 ? 'left' : pan > 0 ? 'right' : 'center'; syncUI(); },
+                    () => { activePan = null; syncUI(); }
+                  );
+                }
+              }
+              if (c.turnComplete && (turnIn || turnOut)) {
+                addLogEntry(turnLang === 'en' ? 'fa-to-en' : 'en-to-fa', turnIn, turnOut);
+                turnIn = ''; turnOut = '';
+                activeAutoTurnTarget = null;
+              }
+            },
+            onerror: (e) => showNotice(e?.message || 'خطا در اتصال Gemini Live', true)
+          }
+        });
+      };
+
+      const connected = await Promise.all(targets.map(connectTarget));
+      targets.forEach((t, idx) => { liveSessions[t] = connected[idx]; });
+
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { inputCtx = new AC({ sampleRate: 16000 }); } catch { inputCtx = new AC(); }
+      const src = inputCtx.createMediaStreamSource(micStream);
+      processor = inputCtx.createScriptProcessor(4096, 1, 1);
+      const zeroGain = inputCtx.createGain();
+      zeroGain.gain.value = 0;
+
+      processor.onaudioprocess = (ev) => {
+        if (!isSessionRunning || isMicMuted) { currentMicLevel = 0; return; }
+        const data = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        currentMicLevel = Math.min(1, Math.sqrt(sum / data.length) * 5.5);
+
+        const pcm = float32ToBase64Pcm16(downsampleFloat32(data, inputCtx.sampleRate, 16000));
+        Object.values(liveSessions).forEach((s) => {
+          try { s.sendRealtimeInput({ audio: { data: pcm, mimeType: 'audio/pcm;rate=16000' } }); } catch {}
+        });
+      };
+      src.connect(processor);
+      processor.connect(zeroGain);
+      zeroGain.connect(inputCtx.destination);
+    }
+
+    function startWebSpeechMode() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showNotice('Web Speech API در این مرورگر پشتیبانی نمی‌شود. از موتور Gemini Live استفاده کنید.', true);
+        stopSession();
+        return;
+      }
+      const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+      recognition = new SR();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = directionMode === 'en-to-fa' ? 'en-US' : 'fa-IR';
+
+      recognition.onresult = async (ev) => {
+        const res = ev.results[ev.results.length - 1];
+        const transcript = res[0].transcript.trim();
+        if (!transcript) return;
+        const srcLang = directionMode === 'auto' ? (detectScript(transcript) || 'fa') : (directionMode === 'fa-to-en' ? 'fa' : 'en');
+        const targetLang = srcLang === 'fa' ? 'en' : 'fa';
+
+        $(srcLang === 'fa' ? 'text-fa' : 'text-en').innerHTML = highlightNumbers(transcript);
+        if (!res.isFinal) return;
+
+        try {
+          const prompt = targetLang === 'en'
+            ? `Translate this Persian business sentence accurately into natural English. Return ONLY the translation:\n${transcript}`
+            : `Translate this English business sentence accurately into natural formal Persian. Return ONLY the translation:\n${transcript}`;
+          const out = await ai.models.generateContent({ model: 'gemini-4-hydrogen', contents: prompt });
+          const translated = (out.text || '').trim();
+          $(targetLang === 'en' ? 'text-en' : 'text-fa').innerHTML = highlightNumbers(translated);
+          addLogEntry(srcLang === 'fa' ? 'fa-to-en' : 'en-to-fa', transcript, translated);
+          await speakWithGeminiTTS(translated, targetLang);
+        } catch (err) {
+          showNotice(err?.message || 'خطا در ترجمه متنی Gemini', true);
+        }
+      };
+      recognition.onend = () => { if (isSessionRunning && processingMode === 'webspeech') recognition.start(); };
+      recognition.start();
+    }
+
+    async function startSession() {
+      if (!apiKey) { $('api-modal').classList.add('open'); return; }
+      try {
+        await engine.activate();
+        isSessionRunning = true;
+        isMicMuted = false;
+        syncUI();
+        if (processingMode === 'live') {
+          await startLiveTranslateMode();
+        } else {
+          startWebSpeechMode();
+        }
+      } catch (err) {
+        stopSession();
+        showNotice(err?.message || 'دسترسی به میکروفون یا API برقرار نشد.', true);
+      }
+    }
+
+    function stopSession() {
+      isSessionRunning = false;
+      isMicMuted = false;
+      currentMicLevel = 0;
+      activePan = null;
+      Object.values(liveSessions).forEach((s) => { try { s.close(); } catch {} });
+      liveSessions = {};
+      if (processor) { processor.disconnect(); processor = null; }
+      if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+      if (inputCtx && inputCtx.state !== 'closed') { inputCtx.close().catch(() => {}); inputCtx = null; }
+      if (recognition) { try { recognition.stop(); } catch {} recognition = null; }
+      engine.stopAll();
+      syncUI();
+    }
+
+    // =========================================================================
+    // 6. STEREO VISUALIZER & METER LOOP
+    // =========================================================================
+    (function animate() {
+      const bars = ['bar-1', 'bar-2', 'bar-3', 'bar-4'];
+      const mults = [0.4, 0.75, 1, 0.6];
+      bars.forEach((id, i) => {
+        const h = activePan ? 85 : Math.max(20, Math.min(100, currentMicLevel * 100 * mults[i]));
+        $(id).style.height = h + '%';
+        $(id).style.background = activePan === 'right' ? '#3B82F6' : isMicMuted ? '#EF4444' : '#10B981';
+      });
+
+      const canvas = $('viz-canvas');
+      if (canvas && viewMode === 'workstation') {
+        const r = canvas.getBoundingClientRect();
+        if (r.width > 0 && (canvas.width !== Math.floor(r.width) || canvas.height !== Math.floor(r.height))) {
+          canvas.width = Math.floor(r.width); canvas.height = Math.floor(r.height);
+        }
+        const g = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height, mid = H / 2;
+        g.clearRect(0, 0, W, H);
+        g.strokeStyle = 'rgba(148,163,184,0.22)';
+        g.beginPath(); g.moveTo(W / 2, 6); g.lineTo(W / 2, H - 6); g.stroke();
+
+        const { left, right } = engine.getWaveforms();
+        const drawWave = (arr, x0, w, color) => {
+          g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+          const step = w / Math.max(1, arr.length - 1);
+          for (let i = 0; i < arr.length; i++) {
+            const y = mid + ((arr[i] - 128) / 128) * (H * 0.42);
+            if (i === 0) g.moveTo(x0 + i * step, y);
+            else g.lineTo(x0 + i * step, y);
+          }
+          g.stroke();
+        };
+        drawWave(left, 8, W / 2 - 14, '#10B981');
+        drawWave(right, W / 2 + 6, W / 2 - 14, '#3B82F6');
+      }
+      requestAnimationFrame(animate);
+    })();
+
+    // =========================================================================
+    // 7. PWA INSTALL PROMPT & UI EVENT WIRING
+    // =========================================================================
+    let deferredInstallPrompt = null;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandalone) $('btn-install-pwa').classList.remove('hidden');
+    });
+
+    if (!isStandalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      $('btn-install-pwa').classList.remove('hidden');
+    }
+
+    $('btn-install-pwa').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        await deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') $('btn-install-pwa').classList.add('hidden');
+        deferredInstallPrompt = null;
+      } else {
+        $('ios-modal').classList.add('open');
+      }
+    });
+
+    $('btn-mode-handheld').onclick = () => { viewMode = 'handheld'; syncUI(); };
+    $('btn-mode-workstation').onclick = () => { viewMode = 'workstation'; syncUI(); };
+    $('btn-engine-mode').onclick = () => {
+      const wasRunning = isSessionRunning;
+      if (wasRunning) stopSession();
+      processingMode = processingMode === 'live' ? 'webspeech' : 'live';
+      syncUI();
+      if (wasRunning) startSession();
+    };
+    $('btn-flip-en').onclick = () => { isTopRotated = !isTopRotated; syncUI(); };
+    $('btn-toggle-stereo').onclick = () => { stereoEnabled = !stereoEnabled; syncUI(); };
+    $('btn-dir-cycle').onclick = () => {
+      const order = ['auto', 'fa-to-en', 'en-to-fa'];
+      directionMode = order[(order.indexOf(directionMode) + 1) % order.length];
+      syncUI();
+      if (isSessionRunning) { stopSession(); startSession(); }
+    };
+
+    $('btn-start-stop').onclick = () => isSessionRunning ? stopSession() : startSession();
+    $('btn-mic-mute').onclick = () => {
+      isMicMuted = !isMicMuted;
+      if (micStream) micStream.getAudioTracks().forEach((t) => { t.enabled = !isMicMuted; });
+      syncUI();
+    };
+
+    const runTest = async (lang) => {
+      await engine.playChannelTestTone(lang);
+      activePan = lang === 'fa' ? 'left' : 'right';
+      syncUI();
+      setTimeout(() => { activePan = null; syncUI(); }, 450);
+    };
+    $('btn-test-left').onclick = () => runTest('fa');
+    $('btn-test-fa-inline').onclick = () => runTest('fa');
+    $('btn-test-right').onclick = () => runTest('en');
+    $('btn-test-en-inline').onclick = () => runTest('en');
+
+    $('btn-speak-slower').onclick = () => {
+      const enMsg = 'Excuse me, could you please speak a little slower?';
+      $('text-en').textContent = enMsg;
+      speakWithGeminiTTS(enMsg, 'en');
+    };
+    $('btn-replay-inline').onclick = async () => {
+      if (lastAudioChunks.length) {
+        for (const chunk of lastAudioChunks) {
+          await engine.playPcm24kChunk(chunk, lastTargetLang, stereoEnabled);
+        }
+      }
+    };
+
+    $('btn-toggle-log').onclick = () => $('log-panel').classList.toggle('hidden');
+    $('btn-clear-log').onclick = () => {
+      logs = [];
+      localStorage.removeItem(STORAGE_KEY_LOG);
+      renderLogs();
+    };
+    $('btn-export-log').onclick = () => {
+      const text = logs.map((l, i) => `[${i + 1}] ${l.time} (${l.dir})\nFA/Src: ${l.sourceText}\nEN/Trn: ${l.translatedText}\n`).join('\n');
+      const blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `goftogu-log-${new Date().toISOString().slice(0, 10)}.txt`;
+      a.click();
+    };
+
+    // API Key Modal Handlers
+    const openKeyModal = () => {
+      $('api-key-input').value = apiKey;
+      $('api-modal').classList.add('open');
+    };
+    $('btn-open-key').onclick = openKeyModal;
+    $('btn-notice-action').onclick = openKeyModal;
+    $('btn-close-modal').onclick = () => $('api-modal').classList.remove('open');
+    $('btn-close-ios').onclick = () => $('ios-modal').classList.remove('open');
+    $('btn-toggle-key-vis').onclick = () => {
+      const inp = $('api-key-input');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    };
+    $('btn-save-key').onclick = () => {
+      apiKey = $('api-key-input').value.trim();
+      if (apiKey) localStorage.setItem(STORAGE_KEY_API, apiKey);
+      else localStorage.removeItem(STORAGE_KEY_API);
+      $('api-modal').classList.remove('open');
+      syncUI();
+    };
+    $('btn-clear-key').onclick = () => {
+      apiKey = '';
+      $('api-key-input').value = '';
+      localStorage.removeItem(STORAGE_KEY_API);
+      syncUI();
+    };
+
+    // Register sw.js cleanly only if hosted alongside index.html
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      fetch('./sw.js', { method: 'HEAD' }).then((r) => {
+        if (r.ok) navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }).catch(() => {});
+    }
+
+    renderLogs();
+    syncUI();
+  </script>
+</body>
+</html>
